@@ -1,8 +1,8 @@
 [Español](#telemetría-de-potencia-y-torque)
 [English](#power-and-torque-telemetry)
----
+#
 [Screenshots](#screenshots)
----
+
 # Forza Dyno
 
 ## Telemetría de potencia y torque
