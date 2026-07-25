@@ -1,5 +1,11 @@
-# Forza Dyno — Telemetría de potencia y torque en vivo
-# Forza Dyno — Power and Torque Telemetry
+[Español](#telemetría-de-potencia-y-torque)
+[English](#power-and-torque-telemetry)
+---
+[Screenshots](#screenshots)
+---
+# Forza Dyno
+
+## Telemetría de potencia y torque
 
 Una herramienta casera para capturar la curva de potencia y torque de tu auto en **Forza Motorsport (2023)** en tiempo real, mientras juegas, y verla desde cualquier navegador en tu red local (PC o celular).
 
@@ -104,3 +110,120 @@ Si alguien retoma este repositorio con más tiempo o más interés de comunidad 
 
 - Formato de telemetría UDP de Forza Motorsport documentado por la [comunidad (varios proyectos de ingeniería inversa en GitHub y foros)](https://support.forza.net/hc/en-us/articles/21742934024211-Forza-Motorsport-Data-Out-Documentation).
 - Base de datos de autos (`CarOrdinal` → nombre/specs) recopilada por [ManteoMax](https://www.manteomax.com/)
+
+## Power and Torque Telemetry
+
+A DIY tool to capture your car's power and torque curve in **Forza Motorsport (2023)** in real-time while you play, accessible from any browser on your local network (PC or mobile).
+
+It was born out of a specific need: Forza Motorsport removed the dyno graph that was present in previous games in the franchise (Forza Motorsport 7, Forza Horizon). This tool reconstructs that information using the UDP telemetry stream that the game still transmits, even though it no longer displays it on screen.
+
+## Key Features
+
+- Listens to the UDP telemetry stream broadcast by Forza Motorsport while playing.
+- Automatically detects the car you are driving (name, cylinders, drivetrain, forced induction vs. naturally aspirated) using a community-maintained database.
+- Builds the power (HP/kW) and torque (lb-ft/Nm) curve against RPM, capturing the highest observed value within each RPM bin — building a true engine performance envelope rather than a simple average.
+- Automatically filters unreliable data: only considers samples taken under 100% throttle, positive power output, and with the clutch fully engaged or fully disengaged (preventing gear transition noise from skewing the curve).
+- Cleans up outliers (isolated sharp dips) before saving, without over-smoothing valid adjacent data points.
+- Features a clean web dashboard: car specs panel on the left, interactive chart on the right, along with controls to save, reset, or stop data logging.
+- Accessible via browser on both PC and mobile devices (on the same Wi-Fi network), including a built-in QR code for instant mobile connections.
+- Automatically saves results (CSV + high-res image) organized by car model and engine setup (cylinders + aspiration + PI rating) to prevent overwriting runs across different builds of the same car.
+
+## What It Does NOT Do (Yet)
+
+- Does not calculate optimal gear ratios for you — it generates the dyno curve, but calculating ideal transmission setup based on that curve remains a manual task (see the original vision section below).
+- Does not fix the core reason why Forza removed the chart in the first place: this is an external reconstruction tool, not an official game integration.
+- Lacks authentication or access control — anyone on your local Wi-Fi network can access the dashboard while the server is running. Designed strictly for home network use, not intended to be exposed to the public internet.
+- Does not support Forza Horizon (or older entries in the franchise) out of the box without adjustments to the UDP packet layout, which varies slightly between titles.
+
+## How It Works (Architecture)
+
+```
+Forza Motorsport (PC/Xbox)
+│  UDP, port 8000
+▼
+main.py (FastAPI + Python)
+│  processes: RPM bins, clutch filter,
+│  car lookup, outlier removal
+│
+│  WebSocket
+▼
+Browser (PC or Mobile)
+│  Plotly.js renders live curve
+▼
+You, viewing the chart
+```
+The server runs locally on your PC — it does not rely on any third-party services or active internet connection. "Self-hosted by default": running `python main.py` turns your computer into a local session server, accessible exclusively within your local network for the duration of the process.
+
+## Prerequisites
+
+- Python 3.10+
+- Forza Motorsport (2023), with **Data Out** enabled in Settings → Gameplay & HUD → Telemetry UDP Data, set to **"Car Dash"** format, targeting the IP of the PC hosting this script on port **8000**.
+- Dependencies: `pip install fastapi uvicorn pandas`
+
+## Running the Application
+
+```bash
+python main.py
+```
+Your default web browser will automatically open to http://127.0.0.1:8000. To access it from a smartphone connected to the same Wi-Fi, scan the QR code displayed on screen or navigate directly to http://<YOUR-PC-IP>:8000/dashboard.
+
+## Project Structure
+
+```
+main.py              # FastAPI server: UDP ingestion + WebSocket + HTTP routes
+car_lookup.py        # Maps CarOrdinal to vehicle name/engine specs
+DB/
+  Forza_Motorsport_cars.csv   # Community database (CarOrdinal ↔ Vehicle identity)
+static/
+  index.html         # Dashboard template
+  style.css          # Color scheme and two-column layout rules
+  app.js             # Frontend engine: WebSocket streaming, Plotly chart, UI state
+resultados/          # Created automatically upon saving (git-ignored)
+  <Car Name>/
+    <Cylinders>_<Aspiration>_<Boosted/NA>_PI<Value>/
+      dyno_result.csv
+      dyno_result.png
+```
+## Future Roadmap & Community Ideas
+This project was originally created as a hands-on learning exercise (Python, client-server design patterns, WebSockets, concurrency) rather than a commercially polished product. For anyone interested in taking over development, here are the most logical areas to explore:
+
+- **Persistent Capture Storage**: Currently, session state lives purely in server memory and resets on server restart. Implementing a lightweight database (SQLite) would enable historical comparisons between different runs of the same vehicle.
+
+- **Multi-Session Support**: Session state is currently global (single active car at a time, broadcast across all connected clients). Supporting concurrent sessions for multiple users on the same server requires isolating state per client connection.
+
+- **Resilient Network Handling**: The implemented WebSocket reconnect behavior is basic (fixed 1.5s retry loop). Exponential backoff and visual disconnected indicators in the UI would improve stability on flaky networks.
+
+- **Exporting to Standard Community Formats**: Supporting existing community file formats for Forza dyno curves would facilitate cross-tool comparisons.
+
+- **Basic Security Features**: Adding basic password/token authentication would make it safer to deploy outside a isolated home network.
+
+- **Standalone Executable Packaging (PyInstaller)**: The codebase already includes a get_resource_path() utility for resource bundling, but standalone executable build pipelines and testing on environments without pre-installed Python remain incomplete.
+
+- **Lap & Sector Analytics**: Forza's UDP payload includes spatial positional coordinates (PositionX/Y/Z), current lap time, and best lap time — providing sufficient data to construct telemetry map overlays and sector comparisons alongside dyno logging.
+
+## Original Scope & Concept (Why Features Were Deferred)
+
+The original blueprint extended far beyond a standalone dyno viewer — it was designed as a 4-module telemetry suite:
+
+1.- **Power Curve Generator (Dyno)** — the single completed module included in this repository.
+
+2.- **Sector Timing & Mapping** — using embedded spatial position and time metrics to break tracks into discrete sectors and benchmark delta times across laps or sessions.
+
+3.- **Chassis Geometry & Mass Transfer Profiling** — utilizing wheel slip ratios, slip angles, and suspension travel metrics (all present in the raw UDP stream) to guide camber, toe, and brake bias tuning under load.
+
+4.- **Transmission & Shift Point Optimizer** — bridging the gap between engine output (Module 1) and customizable gearbox ratios to determine ideal gear spacing based on track layout (tight circuit vs. top-speed oval).
+
+Development was paused not due to technical constraints — the Forza telemetry protocol natively exposes nearly all required fields across all four modules — but rather due to community engagement dynamics: Forza Motorsport (2023) experienced a smaller active player base compared to earlier franchise peaks. Investing extensive track testing hours to implement modules 2–4 lost priority without an active group of users to validate and maintain the project.
+
+If you choose to expand this codebase, Module 1 serves as an architectural blueprint for the remaining three: the core pattern — Ingest UDP → Process in Python → Stream via WebSocket → Render in Browser — remains identical, requiring only custom field extraction and domain logic.
+
+## Credits & Acknowledgments
+
+- Forza Motorsport UDP Telemetry Specification documented by the [sim racing community (various reverse-engineering initiatives across GitHub and forums)](https://support.forza.net/hc/en-us/articles/21742934024211-Forza-Motorsport-Data-Out-Documentation).
+
+- Comprehensive vehicle lookup database (`CarOrdinal` → car_name/specs) maintained by [ManteoMax](https://www.manteomax.com/).
+
+
+# Screenshots
+![Main](images/main_ss.png)
+![Dyno curve](images/dyno_ss.png)
