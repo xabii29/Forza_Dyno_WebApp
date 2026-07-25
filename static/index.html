@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Forza Dyno en vivo</title>
+    <script src="https://cdn.plot.ly/plotly-2.32.0.min.js"></script>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+    <div class="layout">
+        <!-- ================= COLUMNA IZQUIERDA ================= -->
+        <aside class="side-panel">
+            <h2 class="heading">Detalles del auto</h2>
+            <p id="car-name" class="car-name">Esperando datos...</p>
+
+            <div class="detail-row"><span class="secondary">PI</span><span id="detail-pi">--</span></div>
+            <div class="detail-row"><span class="secondary">Motor</span><span id="detail-engine">--</span></div>
+            <div class="detail-row"><span class="secondary">Tracción</span><span id="detail-drivetrain">--</span></div>
+
+            <h2 class="heading" style="margin-top: 20px;">Resultados en vivo</h2>
+            <div class="stat-card">
+                <div class="secondary">Pico de potencia</div>
+                <div id="peak-hp" class="stat-value">--</div>
+            </div>
+            <div class="stat-card">
+                <div class="secondary">Pico de torque</div>
+                <div id="peak-torque" class="stat-value">--</div>
+            </div>
+            <div class="stat-card">
+                <div class="secondary">Banda de potencia</div>
+                <div id="band" class="stat-value">--</div>
+            </div>
+
+            <div class="spacer"></div>
+
+            <h2 class="heading">Unidades</h2>
+            <div class="unit-row">
+                <label>Potencia</label>
+                <select id="power-unit">
+                    <option value="HP">HP</option>
+                    <option value="kW">kW</option>
+                </select>
+            </div>
+            <div class="unit-row">
+                <label>Torque</label>
+                <select id="torque-unit">
+                    <option value="lbft">lb-ft</option>
+                    <option value="Nm">Nm</option>
+                </select>
+            </div>
+        </aside>
+
+        <!-- ================= COLUMNA DERECHA ================= -->
+        <main class="main-panel">
+            <div id="plot" class="plot-area"></div>
+
+            <div class="progress-bar-outer">
+                <div id="progress-bar-inner" class="progress-bar-inner"></div>
+                <span id="progress-text" class="progress-text">Precisión 0%</span>
+            </div>
+
+            <div class="button-row">
+                <button id="btn-stop" class="btn btn-danger">Detener captura</button>
+                <button id="btn-save" class="btn btn-primary" disabled>Guardar</button>
+                <button id="btn-restart" class="btn" disabled>Reiniciar</button>
+            </div>
+            <p id="save-status" class="save-status"></p>
+        </main>
+    </div>
+
+    <script src="/static/app.js"></script>
+</body>
+</html>
