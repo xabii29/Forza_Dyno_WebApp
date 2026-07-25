@@ -1,4 +1,5 @@
 # Forza Dyno — Telemetría de potencia y torque en vivo
+# Forza Dyno — Power and Torque Telemetry
 
 Una herramienta casera para capturar la curva de potencia y torque de tu auto en **Forza Motorsport (2023)** en tiempo real, mientras juegas, y verla desde cualquier navegador en tu red local (PC o celular).
 
