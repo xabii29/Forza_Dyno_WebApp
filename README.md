@@ -101,5 +101,5 @@ Si alguien retoma este repositorio con más tiempo o más interés de comunidad 
 
 ## Créditos
 
-- Formato de telemetría UDP de Forza Motorsport documentado por la comunidad (varios proyectos de ingeniería inversa en GitHub y foros).
-- Base de datos de autos (`CarOrdinal` → nombre/specs) recopilada por la comunidad de Forza.
+- Formato de telemetría UDP de Forza Motorsport documentado por la [comunidad (varios proyectos de ingeniería inversa en GitHub y foros)](https://support.forza.net/hc/en-us/articles/21742934024211-Forza-Motorsport-Data-Out-Documentation).
+- Base de datos de autos (`CarOrdinal` → nombre/specs) recopilada por [ManteoMax](https://www.manteomax.com/)
