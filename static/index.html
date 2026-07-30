@@ -3,70 +3,120 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Forza Dyno en vivo</title>
+    <title>Forza Dashboard</title>
     <script src="https://cdn.plot.ly/plotly-2.32.0.min.js"></script>
     <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
-    <div class="layout">
-        <!-- ================= COLUMNA IZQUIERDA ================= -->
-        <aside class="side-panel">
-            <h2 class="heading">Detalles del auto</h2>
-            <p id="car-name" class="car-name">Esperando datos...</p>
 
-            <div class="detail-row"><span class="secondary">PI</span><span id="detail-pi">--</span></div>
-            <div class="detail-row"><span class="secondary">Motor</span><span id="detail-engine">--</span></div>
-            <div class="detail-row"><span class="secondary">Tracción</span><span id="detail-drivetrain">--</span></div>
+    <!-- ================= BARRA DE NAVEGACIÓN ================= -->
+    <nav class="navbar">
+        <button class="nav-tab active" data-tab="home">Home</button>
+        <button class="nav-tab" data-tab="dyno">Dyno</button>
+        <button class="nav-tab" data-tab="velocidades">Velocidades</button>
+        <button class="nav-tab" data-tab="pista">Pista</button>
+        <button class="nav-tab" data-tab="suspension">Suspensión</button>
+    </nav>
 
-            <h2 class="heading" style="margin-top: 20px;">Resultados en vivo</h2>
-            <div class="stat-card">
-                <div class="secondary">Pico de potencia</div>
-                <div id="peak-hp" class="stat-value">--</div>
-            </div>
-            <div class="stat-card">
-                <div class="secondary">Pico de torque</div>
-                <div id="peak-torque" class="stat-value">--</div>
-            </div>
-            <div class="stat-card">
-                <div class="secondary">Banda de potencia</div>
-                <div id="band" class="stat-value">--</div>
-            </div>
+    <!-- ================= INFO DEL AUTO (compartida, debajo de la nav) ================= -->
+    <div class="car-info-bar">
+        <span id="car-name" class="car-name">Esperando datos...</span>
+        <span class="car-info-sep">·</span>
+        <span class="secondary">PI</span><span id="detail-pi" class="car-info-value">--</span>
+        <span class="car-info-sep">·</span>
+        <span id="detail-engine" class="car-info-value">--</span>
+        <span class="car-info-sep">·</span>
+        <span id="detail-drivetrain" class="car-info-value">--</span>
+    </div>
 
-            <div class="spacer"></div>
+    <!-- ================= CONTENIDO DE CADA PESTAÑA ================= -->
+    <div class="tab-content">
 
-            <h2 class="heading">Unidades</h2>
-            <div class="unit-row">
-                <label>Potencia</label>
-                <select id="power-unit">
-                    <option value="HP">HP</option>
-                    <option value="kW">kW</option>
-                </select>
-            </div>
-            <div class="unit-row">
-                <label>Torque</label>
-                <select id="torque-unit">
-                    <option value="lbft">lb-ft</option>
-                    <option value="Nm">Nm</option>
-                </select>
-            </div>
-        </aside>
+        <!-- ----------- HOME: solo la gráfica, en grande, sin controles ----------- -->
+        <section id="tab-home" class="tab-pane active home-pane">
+            <h1 id="home-car-name" class="home-title">Esperando auto...</h1>
+            <div id="plot-home" class="plot-area plot-area-home"></div>
+        </section>
 
-        <!-- ================= COLUMNA DERECHA ================= -->
-        <main class="main-panel">
-            <div id="plot" class="plot-area"></div>
+        <!-- ----------- DYNO: layout completo (sidebar + gráfica + botones) ----------- -->
+        <section id="tab-dyno" class="tab-pane">
+            <div class="layout">
+                <aside class="side-panel">
+                    <h2 class="heading">Resultados en vivo</h2>
+                    <div class="stat-card">
+                        <div class="secondary">Pico de potencia</div>
+                        <div id="peak-hp" class="stat-value">--</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="secondary">Pico de torque</div>
+                        <div id="peak-torque" class="stat-value">--</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="secondary">Banda de potencia</div>
+                        <div id="band" class="stat-value">--</div>
+                    </div>
 
-            <div class="progress-bar-outer">
-                <div id="progress-bar-inner" class="progress-bar-inner"></div>
-                <span id="progress-text" class="progress-text">Precisión 0%</span>
-            </div>
+                    <div class="spacer"></div>
 
-            <div class="button-row">
-                <button id="btn-stop" class="btn btn-danger">Detener captura</button>
-                <button id="btn-save" class="btn btn-primary" disabled>Guardar</button>
-                <button id="btn-restart" class="btn" disabled>Reiniciar</button>
+                    <h2 class="heading">Unidades</h2>
+                    <div class="unit-row">
+                        <label>Potencia</label>
+                        <select id="power-unit">
+                            <option value="HP">HP</option>
+                            <option value="kW">kW</option>
+                        </select>
+                    </div>
+                    <div class="unit-row">
+                        <label>Torque</label>
+                        <select id="torque-unit">
+                            <option value="lbft">lb-ft</option>
+                            <option value="Nm">Nm</option>
+                        </select>
+                    </div>
+                </aside>
+
+                <main class="main-panel">
+                    <div id="plot" class="plot-area"></div>
+
+                    <div class="progress-bar-outer">
+                        <div id="progress-bar-inner" class="progress-bar-inner"></div>
+                        <span id="progress-text" class="progress-text">Precisión 0%</span>
+                    </div>
+
+                    <div class="button-row">
+                        <button id="btn-stop" class="btn btn-danger">Detener captura</button>
+                        <button id="btn-save" class="btn btn-primary" disabled>Guardar</button>
+                        <button id="btn-restart" class="btn" disabled>Reiniciar</button>
+                    </div>
+                    <p id="save-status" class="save-status"></p>
+                </main>
             </div>
-            <p id="save-status" class="save-status"></p>
-        </main>
+        </section>
+
+        <!-- ----------- VELOCIDADES: placeholder ----------- -->
+        <section id="tab-velocidades" class="tab-pane">
+            <div class="placeholder-pane">
+                <p class="placeholder-title">Velocidades</p>
+                <p class="secondary">Próximamente: optimización de relaciones de marcha.</p>
+            </div>
+        </section>
+
+        <!-- ----------- PISTA: placeholder ----------- -->
+        <section id="tab-pista" class="tab-pane">
+            <div class="placeholder-pane">
+                <p class="placeholder-title">Pista</p>
+                <p class="secondary">Próximamente: mapa de trazado y sectores.</p>
+            </div>
+        </section>
+
+        <!-- ----------- SUSPENSIÓN: placeholder ----------- -->
+        <section id="tab-suspension" class="tab-pane">
+            <div class="placeholder-pane">
+                <p class="placeholder-title">Suspensión</p>
+                <p class="secondary">Próximamente: balance y transferencia de masa.</p>
+            </div>
+        </section>
+
     </div>
 
     <script src="/static/app.js"></script>

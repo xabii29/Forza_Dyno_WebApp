@@ -4,6 +4,29 @@
 // Aquí, es este archivo reaccionando a mensajes de WebSocket.
 // ============================================================
 
+// --- Navegación por pestañas ---
+// Todo vive en un solo HTML (SPA): cambiar de pestaña solo oculta/muestra
+// secciones con CSS, nunca recarga la página ni reabre el WebSocket --
+// por eso los 4 módulos pueden compartir la misma conexión y el mismo
+// estado en vivo sin duplicar nada.
+document.querySelectorAll(".nav-tab").forEach(tabButton => {
+    tabButton.addEventListener("click", () => {
+        const targetTab = tabButton.dataset.tab;
+
+        document.querySelectorAll(".nav-tab").forEach(b => b.classList.remove("active"));
+        tabButton.classList.add("active");
+
+        document.querySelectorAll(".tab-pane").forEach(pane => pane.classList.remove("active"));
+        document.getElementById(`tab-${targetTab}`).classList.add("active");
+
+        // Plotly necesita que le avisen "el contenedor cambió de tamaño"
+        // cada vez que una gráfica pasa de oculta (display:none) a visible,
+        // porque mientras estaba oculta no pudo calcular sus dimensiones reales.
+        if (targetTab === "home") Plotly.Plots.resize("plot-home");
+        if (targetTab === "dyno") Plotly.Plots.resize("plot");
+    });
+});
+
 let latestState = null;  // el último mensaje recibido del servidor
 let ws = null;
 
@@ -71,6 +94,36 @@ Plotly.newPlot(plotDiv, [
       line: { color: "#1d9e75", width: 2, dash: "dash" } },
 ], layout, { responsive: true, displayModeBar: false });
 
+// --- Segunda instancia de Plotly, para la pestaña Home ---
+// Home no tiene selector de unidades (siempre HP / lb-ft, fijo), y es
+// una gráfica MÁS GRANDE y sin sidebar -- por eso vive en su propio div
+// con su propio layout, aunque reciba los mismos datos del WebSocket.
+const plotHomeDiv = document.getElementById("plot-home");
+
+const layoutHome = {
+    paper_bgcolor: "#1c1c1a",
+    plot_bgcolor: "#1c1c1a",
+    font: { color: "#f1efe8", size: 14 },
+    margin: { l: 70, r: 70, t: 20, b: 50 },
+    xaxis: { title: "RPM", gridcolor: "#444441" },
+    yaxis: { title: "HP", gridcolor: "#444441", color: "#d85a30" },
+    yaxis2: {
+        title: "Torque (lb-ft)",
+        overlaying: "y",
+        side: "right",
+        color: "#1d9e75",
+        showgrid: false,
+    },
+    shapes: [],
+    showlegend: false,
+};
+
+Plotly.newPlot(plotHomeDiv, [
+    { x: [], y: [], name: "HP", mode: "lines", line: { color: "#d85a30", width: 3 } },
+    { x: [], y: [], name: "Torque", mode: "lines", yaxis: "y2",
+      line: { color: "#1d9e75", width: 3, dash: "dash" } },
+], layoutHome, { responsive: true, displayModeBar: false });
+
 
 // --- Actualizar toda la UI con el estado recibido ---
 function updateUI(state) {
@@ -82,11 +135,16 @@ function updateUI(state) {
 
 function updateCarDetails(state) {
     const carNameEl = document.getElementById("car-name");
+    const homeNameEl = document.getElementById("home-car-name");
+
     if (!state.car_info) {
         carNameEl.textContent = "Esperando datos...";
+        homeNameEl.textContent = "Esperando auto...";
         return;
     }
-    carNameEl.textContent = state.car_name || `Auto #${state.car_info.CarOrdinal}`;
+    const displayName = state.car_name || `Auto #${state.car_info.CarOrdinal}`;
+    carNameEl.textContent = displayName;
+    homeNameEl.textContent = displayName;
 
     const drivetrainMap = { 0: "FWD", 1: "RWD", 2: "AWD" };
     document.getElementById("detail-pi").textContent = state.car_info.CarPerformanceIndex;
@@ -126,19 +184,33 @@ function updatePlot(state) {
         "yaxis2.title": `Torque (${torqueUnit === "lbft" ? "lb-ft" : "Nm"})`,
     });
 
-    updateReferenceMarkers(rpmValues, powerValues, torqueValues, powerUnit, torqueUnit);
+    updateReferenceMarkers(plotDiv, rpmValues, powerValues, torqueValues, powerUnit, torqueUnit,
+        { peakHp: "peak-hp", peakTorque: "peak-torque", band: "band" });
+
+    // --- Home: siempre en HP / lb-ft, sin importar los selectores de Dyno ---
+    const powerValuesHome = state.points.map(p => convertPower(p.power_w, "HP"));
+    const torqueValuesHome = state.points.map(p => convertTorque(p.torque_nm, "lbft"));
+
+    Plotly.update(plotHomeDiv, {
+        x: [rpmValues, rpmValues],
+        y: [powerValuesHome, torqueValuesHome],
+    });
+
+    updateReferenceMarkers(plotHomeDiv, rpmValues, powerValuesHome, torqueValuesHome, "HP", "lbft", null);
 }
 
-function updateReferenceMarkers(rpmValues, powerValues, torqueValues, powerUnit, torqueUnit) {
+function updateReferenceMarkers(targetDiv, rpmValues, powerValues, torqueValues, powerUnit, torqueUnit, cardIds) {
     if (rpmValues.length < 3) {
-        // Limpiar explícitamente los shapes y las tarjetas -- antes este
-        // caso simplemente hacía "return" y dejaba dibujados el rectángulo
-        // de banda y las líneas verticales de la corrida ANTERIOR, dando
-        // la impresión de que "Reiniciar" no había funcionado.
-        Plotly.relayout(plotDiv, { shapes: [] });
-        document.getElementById("peak-hp").textContent = "--";
-        document.getElementById("peak-torque").textContent = "--";
-        document.getElementById("band").textContent = "--";
+        // Limpiar explícitamente los shapes -- antes esto hacía "return"
+        // y dejaba dibujados el rectángulo de banda y las líneas
+        // verticales de la corrida ANTERIOR, dando la impresión de que
+        // "Reiniciar" no había funcionado.
+        Plotly.relayout(targetDiv, { shapes: [] });
+        if (cardIds) {
+            document.getElementById(cardIds.peakHp).textContent = "--";
+            document.getElementById(cardIds.peakTorque).textContent = "--";
+            document.getElementById(cardIds.band).textContent = "--";
+        }
         return;
     }
 
@@ -166,7 +238,7 @@ function updateReferenceMarkers(rpmValues, powerValues, torqueValues, powerUnit,
     const bandHigh = inBand.length ? Math.max(...inBand) : rpmHpPeak;
 
     // Dibujar como "shapes" de Plotly: rectángulo + 2 líneas verticales
-    Plotly.relayout(plotDiv, {
+    Plotly.relayout(targetDiv, {
         shapes: [
             {
                 type: "rect", xref: "x", yref: "paper",
@@ -187,13 +259,16 @@ function updateReferenceMarkers(rpmValues, powerValues, torqueValues, powerUnit,
         ],
     });
 
-    // Actualizar las tarjetas del panel lateral
-    document.getElementById("peak-hp").textContent =
-        `${hpPeakValue.toFixed(0)} ${powerUnit} @ ${rpmHpPeak.toFixed(0)} RPM`;
-    document.getElementById("peak-torque").textContent =
-        `${torquePeakValue.toFixed(0)} ${torqueUnit === "lbft" ? "lb-ft" : "Nm"} @ ${rpmTorquePeak.toFixed(0)} RPM`;
-    document.getElementById("band").textContent =
-        `${bandLow.toFixed(0)} - ${bandHigh.toFixed(0)} RPM`;
+    // Actualizar las tarjetas del panel lateral, SOLO si se pasaron IDs
+    // (Home no tiene panel lateral, así que ahí cardIds es null).
+    if (cardIds) {
+        document.getElementById(cardIds.peakHp).textContent =
+            `${hpPeakValue.toFixed(0)} ${powerUnit} @ ${rpmHpPeak.toFixed(0)} RPM`;
+        document.getElementById(cardIds.peakTorque).textContent =
+            `${torquePeakValue.toFixed(0)} ${torqueUnit === "lbft" ? "lb-ft" : "Nm"} @ ${rpmTorquePeak.toFixed(0)} RPM`;
+        document.getElementById(cardIds.band).textContent =
+            `${bandLow.toFixed(0)} - ${bandHigh.toFixed(0)} RPM`;
+    }
 }
 
 function updateButtons(state) {
